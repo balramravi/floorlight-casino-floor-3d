@@ -32,5 +32,5 @@ Open `index.html` for the landing page, or `demo.html` for the live floor. Add `
 ## Credits
 
 - [Three.js](https://threejs.org), MIT licence
-- People and animations from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence. See `LICENSE-rocketbox.txt`
+- People and animations from the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence. The notice is in `js/people-data-notice.txt` and covers only those files
 - Fonts: Bodoni Moda and Instrument Sans, from Google Fonts
