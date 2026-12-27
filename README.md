@@ -2,13 +2,15 @@
 
 A casino floor you can walk through in the browser. Slots, tables, tickets and guests sit on one live 3D map, so a floor manager can see what needs attention, send someone, and follow the job until it is done.
 
+**[See it live](https://balramravi.github.io/floorlight-casino-floor-3d/)** or [take the guided tour](https://balramravi.github.io/floorlight-casino-floor-3d/demo.html?tour).
+
 ![The casino floor at night, with slot machines, card tables and the cashier](images/floor-night.jpg)
 
 This is an independent design concept. The casino, guests, staff, games and figures are all invented, and nothing connects to a real system.
 
-## Open it
+## Run it yourself
 
-Open `index.html` for the landing page, or `demo.html` for the live floor. Add `?tour` to `demo.html` for a guided tour. There is nothing to install, but you need to be online because Three.js and the fonts load from the web.
+Download the project, then open `index.html` for the landing page, or `demo.html` for the live floor. Add `?tour` to `demo.html` for a guided tour. There is nothing to install, but you need to be online because Three.js and the fonts load from the web.
 
 ## Try this
 
