@@ -14,7 +14,7 @@ Download the project, then open `index.html` for the landing page, or `demo.html
 
 ## Try this
 
-- Send Megan to the hand-paid jackpot at S-058
+- Send Megan to the hand-paid jackpot at S-058, then follow each next job until the floor is clear
 - Click any machine, table or kiosk to see it on its own in 3D
 - Follow one ticket from print to payment under Tickets and cash
 - See one guest's evening under Guests
