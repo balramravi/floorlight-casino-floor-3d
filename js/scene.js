@@ -54,7 +54,7 @@ const S = (() => {
   box(11.4, .42, 6.4, M.ivory, 0, 3.55, 24, out, .06); box(11.5, .07, 6.5, M.brass, 0, 3.52, 24, out); for (let i = 0; i < 12; i++) mAdd(out, at(MD.Sp(.055, 8, 6), -5.2 + i * .945, 3.5, 27.26), M.lamp, false); mAdd(out, at(new THREE.PlaneGeometry(7, .78), 0, 4.36, 27.0), MD.sign('The Juniper', 7, .78), false); box(7.2, .92, .1, M.brass, 0, 3.9, 26.92, out);
   const roadM = MD.std(0x4b494b, .92); box(150, .05, 8, roadM, 0, -.35, 32, out); for (const z of [27.85, 36.15]) box(150, .12, .3, MD.std(0xb8afa4, .9), 0, -.35, z, out); for (let i = 0; i < 24; i++) box(2.4, .01, .13, MD.std(0xe9e3da, .8), -69 + i * 6, -.3, 32, out); scene.add(MD.bake(out));
   const P1 = [MD.plant('palm', 1.45), MD.plant('bush', 1.1), MD.plant('bush', 1.35)], pl = (k, x, z, y = 0, r = x * 3) => place(P1[k].clone(), x, y, z, r);
-  [[-28.6, 18.6], [-7, 19.2], [7, 19.2], [29, 18.6], [5.8, -9.2], [29.4, -9.2], [5.8, 15], [29.2, 15.4], [-27.6, -19.3], [5.6, -19.2]].forEach(p => pl(0, ...p));
+  const PLANTS = [[-28.6, 18.6], [-7, 19.2], [7, 19.2], [29, 18.6], [5.8, -9.2], [29.4, -9.2], [5.8, 15], [29.2, 15.4], [-27.6, -19.3], [5.6, -19.2]]; PLANTS.forEach(p => pl(0, ...p));
   for (let i = 0; i < 9; i++) { const x = -44 + i * 11; if (Math.abs(x) > 9) pl(2, x, 24.5, -.35); if (i < 7) pl(1, 34, -20 + i * 7, -.35); }
   [[-3, 29.7, 0x1d2c40], [3.6, 29.7, 0xe9e6e0], [-17, 30, 0x8a1230], [21, 34, 0x868d94], [-31, 34, 0xc8a15a], [36, 30, 0x1f4c55]].forEach(([x, z, c], i) => place(MD.car(c), x, -.31, z, z > 32 ? Math.PI : 0));
 
@@ -91,20 +91,29 @@ const S = (() => {
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a) * 3.1, z = Math.cos(a) * 3.1; mAdd(b, at(Cy(.21, .09, .22), x, .74, z), M.leather); mAdd(b, at(Cy(.028, .7), x, .36, z), M.brass); mAdd(b, at(Cy(.22, .03), x, .015, z), M.brass); if (i % 2) mAdd(b, at(Cy(.028, .13, .038, 12), Math.sin(a) * 2.35, 1.19, Math.cos(a) * 2.35), M.glass, false); } place(MD.bake(b), .6, 0, 12); blob(.6, 12, 7.4, 7.4); }
   blobs.count = bn;
 
-  /* ---- walking routes: grid search, then straighten ---- */
-  const C = .5, GW = 124, GH = 84, grid = new Uint8Array(GW * GH), cx = x => Math.round((x + 31) / C), cz = z => Math.round((z + 21) / C);
-  const block = (x0, z0, x1, z1) => { for (let i = Math.max(0, cx(x0)); i <= Math.min(GW - 1, cx(x1)); i++) for (let j = Math.max(0, cz(z0)); j <= Math.min(GH - 1, cz(z1)); j++) grid[j * GW + i] = 1; };
-  D.slots.forEach(s => block(s.x - .55, s.z - .55, s.x + .55, s.z + .55)); D.tables.forEach(t => block(t.x - 2, t.z - 1.1, t.x + 2, t.z + 1.1));
-  D.kiosks.forEach(q => block(q.x - .7, q.z - .5, q.x + .7, q.z + .4)); block(8, -21, 31, -15.6); block(-1.9, 9.5, 3.1, 14.5); block(-31, -21, 31, -19.5); block(-31, -21, -29.6, 21); block(30, -21, 31, 21); block(-31, 20, 31, 21);
-  const nearFree = (x, z) => { const a = cx(x), b = cz(z); for (let r = 0; r < 9; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const p = a + i, q = b + j; if (p >= 0 && q >= 0 && p < GW && q < GH && !grid[q * GW + p]) return q * GW + p; } return b * GW + a; };
+  /* ---- walking routes: grid search, then straighten ----
+     A cell is closed if a person standing there would touch something: BODY is the room a person needs. */
+  const C = .25, GW = 249, GH = 169, BODY = .3, grid = new Uint8Array(GW * GH), cx = x => Math.round((x + 31) / C), cz = z => Math.round((z + 21) / C);
+  const shut = (x, z, reach, hits) => { for (let j = Math.max(0, cz(z - reach)); j <= Math.min(GH - 1, cz(z + reach)); j++) for (let i = Math.max(0, cx(x - reach)); i <= Math.min(GW - 1, cx(x + reach)); i++) if (hits(i * C - 31 - x, j * C - 21 - z)) grid[j * GW + i] = 1; };
+  const disc = (x, z, q) => shut(x, z, q + BODY, (a, b) => a * a + b * b < (q + BODY) ** 2);
+  /* box given by its extents around (x, z), turned by r */
+  const boxed = (x, z, x0, z0, x1, z1, q = 0) => { const c = Math.cos(q), n = Math.sin(q); shut(x, z, Math.hypot(Math.max(-x0, x1), Math.max(-z0, z1)) + BODY, (a, b) => { const u = a * c - b * n, v = a * n + b * c, du = Math.max(x0 - u, 0, u - x1), dv = Math.max(z0 - v, 0, v - z1); return du * du + dv * dv < BODY * BODY; }); };
+  D.slots.forEach(q => { boxed(q.x, q.z, -.4, -.36, .4, .5, q.r); disc(q.x + Math.sin(q.r), q.z + Math.cos(q.r), .38); });
+  D.tables.forEach(t => { if (t.type === 'Roulette') boxed(t.x, t.z, -2.05, -1.4, 2.2, 1.45); else { t.type === 'Blackjack' ? boxed(t.x, t.z, -1.6, -1.25, 1.6, 1) : boxed(t.x, t.z, -2.05, -1.75, 2.05, 1.2); t.seatPos.forEach(([x, z]) => disc(x, z, .38)); } });
+  D.kiosks.forEach(q => boxed(q.x, q.z, -.5, -.4, .5, .5)); boxed(17, -14.4, -6.1, -.1, 6.1, .1); boxed(16.5, -18.5, -7.7, -2.5, 7.7, 2.4); boxed(27, -18, -2.4, -2.4, 2.4, 2.7); disc(.6, 12, 3.4);
+  PLANTS.forEach(([x, z]) => disc(x, z, .58)); boxed(0, -20.8, -31, -.6, 31, .6); boxed(-30.8, 0, -.6, -21, .6, 21); boxed(30.9, 0, -.4, -21, .4, 21); boxed(0, 20.9, -31, -.4, 31, .4);
+  const free = (x, z) => { const i = cx(x), j = cz(z); return i >= 0 && j >= 0 && i < GW && j < GH && !grid[j * GW + i]; };
+  const nearFree = (x, z) => { const a = cx(x), b = cz(z); for (let r = 0; r < 20; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const p = a + i, q = b + j; if (p >= 0 && q >= 0 && p < GW && q < GH && !grid[q * GW + p]) return q * GW + p; } return b * GW + a; };
   const P = n => [(n % GW) * C - 31, Math.floor(n / GW) * C - 21];
-  const clear = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .2); for (let i = 1; i < n; i++) if (grid[cz(a[1] + (b[1] - a[1]) * i / n) * GW + cx(a[0] + (b[0] - a[0]) * i / n)]) return false; return true; };
+  const clear = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .1); for (let i = 1; i < n; i++) if (grid[cz(a[1] + (b[1] - a[1]) * i / n) * GW + cx(a[0] + (b[0] - a[0]) * i / n)]) return false; return true; };
   const route = (a, b) => {
     const s = nearFree(...a), e = nearFree(...b), prev = new Int32Array(GW * GH).fill(-1), q = [s]; prev[s] = s;
     for (let h = 0; h < q.length && prev[e] < 0; h++) { const n = q[h], i = n % GW; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const m = n + dx + dy * GW, mi = i + dx; if (mi < 0 || mi >= GW || m < 0 || m >= GW * GH || grid[m] || prev[m] >= 0 || (dx && dy && (grid[n + dx] || grid[n + dy * GW]))) continue; prev[m] = n; q.push(m); } }
     if (prev[e] < 0) return [a, b];
     const raw = []; for (let n = e; n !== s; n = prev[n]) raw.unshift(P(n)); raw.unshift(P(s));
     const out = [a]; let i = 0; while (i < raw.length - 1) { let j = raw.length - 1; while (j > i + 1 && !clear(raw[i], raw[j])) j--; out.push(raw[j]); i = j; } out.push(b); return out; };
+  /* the same, but ending on open floor: used by anyone who walks */
+  const walkRoute = (a, b) => { const p = route(a, b); if (!free(...b)) p.pop(); if (p.length < 2) p.push(p[0]); return measure(p); };
   const measure = p => { let L = 0; const acc = [0]; for (let i = 1; i < p.length; i++) acc.push(L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, acc, L }; };
   const along = (m, d) => { d = Math.max(0, Math.min(m.L, d)); let i = 1; while (i < m.acc.length - 1 && m.acc[i] < d) i++; const a = m.p[i - 1], b = m.p[i], s = m.acc[i] - m.acc[i - 1] || 1, t = (d - m.acc[i - 1]) / s; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
   const front = (it, d = 1) => it.kind === 'table' ? it.type === 'Blackjack' ? [it.x, it.z + 2] : [it.x, it.z + 1.7] : it.kind === 'cage' ? [14.7, -15.2] : it.kind === 'kiosk' ? [it.x, it.z + 1.1] : [it.x + Math.sin(it.r) * d, it.z + Math.cos(it.r) * d];
@@ -112,8 +121,36 @@ const S = (() => {
   /* ---- people ---- */
   CROWD.init(scene); const W = 30, GUESTS = [0, 7, 1, 8, 2, 9, 3, 10, 4, 11, 5, 12], DEALER = [CROWD.id.Business_Male_04, CROWD.id.Business_Female_01];
   const guest = k => GUESTS[(k * 7 + (k >> 3)) % 12], size = k => .97 + (k * 5 % 7) * .01;
-  const walkers = []; for (let i = 0; i < W; i++) walkers.push(CROWD.add({ c: guest(i + 3), s: size(i), x: D.between(-26, 4), z: D.between(-18, 18), r: D.between(0, 6), t: D.between(0, 8), wait: D.between(0, 6), v: D.between(.8, 1.25), stays: true }));
+  const walkers = [], spot = () => { for (let i = 0; i < 60; i++) { const x = D.between(-26, 6), z = D.between(-18, 18); if (free(x, z) && walkers.every(q => Math.hypot(q.x - x, q.z - z) > 1.2)) return { x, z }; } return { x: 6, z: 0 }; };
+  for (let i = 0; i < W; i++) walkers.push(CROWD.add({ c: guest(i + 3), s: size(i), ...spot(), r: D.between(0, 6), t: D.between(0, 8), wait: D.between(0, 6), v: D.between(.8, 1.25), stays: true }));
   const staffM = D.staff.map((s, i) => { const g = new THREE.Group(), r = MD.mesh(at(new THREE.RingGeometry(.4, .52, 40), 0, .06, 0, -Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0932b, toneMapped: false }), false); g.add(r); g.position.set(s.x, 0, s.z); g.rotation.y = Math.PI / 4; scene.add(g); return { s, g, p: CROWD.add({ c: DEALER[/Megan|Amelia/.test(s.name) ? 1 : 0], x: s.x, z: s.z, r: Math.PI / 4, t: i * 2, stays: true }) }; });
+  /* ---- moving through a crowd ----
+     Everyone follows their route, steps to their right around people in the way, and never enters a closed cell. */
+  const agents = [...walkers, ...staffM.map(q => Object.assign(q.p, { staff: q, v: 2.3 }))], GAP = .62;
+  agents.forEach(p => { p.vx = p.vz = p.stuck = 0; });
+  const go = (p, to) => { p.path = walkRoute([p.x, p.z], to); p.d = 0; p.goal = to; p.stuck = 0; p.best = Infinity; };
+  /* a new route that treats people standing nearby as furniture */
+  const around = p => { const save = grid.slice(); agents.forEach(q => { if (q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 3 && Math.hypot(q.x - p.goal[0], q.z - p.goal[1]) > .7) disc(q.x, q.z, .3); }); const t = p.goal; go(p, t); grid.set(save); };
+  const jobs = D.alerts.map(a => D.byId(a.at)), roomy = to => jobs.every(q => Math.hypot(q.x - to[0], q.z - to[1]) > 3) && agents.every(q => Math.hypot((q.path ? q.goal[0] : q.x) - to[0], (q.path ? q.goal[1] : q.z) - to[1]) > .95);
+  const stroll = p => { for (let i = 0; i < 12; i++) { const g = D.rnd() < .75 ? front(D.pick(D.slots), 1.95) : D.pick([[14, -9], [5.8, 2], [0, 18], [18, -9.5], [5.5, 10]]).map(v => v + D.between(-1.2, 1.2)); if (free(...g) && roomy(g)) return go(p, g); } p.wait = 1; };
+  const shift = (p, x, z) => { if (free(p.x + x, p.z + z)) { p.x += x; p.z += z; } else if (free(p.x + x, p.z)) p.x += x; else if (free(p.x, p.z + z)) p.z += z; };
+  const move = (p, dt) => { const ox = p.x, oz = p.z; let wx = 0, wz = 0;
+    if (p.path) { let c = along(p.path, p.d); while (p.d < p.path.L && Math.hypot(c[0] - p.x, c[1] - p.z) < .45) { p.d = Math.min(p.path.L, p.d + .05); c = along(p.path, p.d); }
+      const dx = c[0] - p.x, dz = c[1] - p.z, n = Math.hypot(dx, dz) || 1; let fx = dx / n, fz = dz / n, slow = 1, side = 0;
+      for (const q of agents) { if (q === p) continue; const ax = q.x - p.x, az = q.z - p.z, far = Math.hypot(ax, az); if (far > 1.7) continue; const ahead = (ax * fx + az * fz) / (far || 1); if (ahead < .3) continue; const near = 1 - far / 1.7, off = ax * -fz + az * fx; if (Math.abs(off) > .8) continue; side += (off > .12 && !q.path ? -1 : off < -.12 && !q.path ? 1 : 1) * near * 1.9; if (!p.staff && q.path) slow = Math.min(slow, .45 + far / 3.2); if (!q.path && !q.staff && p.staff) q.wait = 0; }
+      side = Math.max(-1.3, Math.min(1.3, side)); wx = fx - fz * side; wz = fz + fx * side; const m = Math.hypot(wx, wz) || 1, sp = p.v * slow * Math.max(.25, p.go) * Math.min(1, .35 + (p.path.L - p.d + n)); wx *= sp / m; wz *= sp / m; }
+    const k = Math.min(1, dt * 7); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; if (p.path) shift(p, p.vx * dt, p.vz * dt);
+    if (p.path) for (const q of agents) { if (q === p) continue; const ax = p.x - q.x, az = p.z - q.z, far = Math.hypot(ax, az); if (far < GAP && far > .001) { const push = (GAP - far) * (q.path ? .5 : 1); shift(p, ax / far * push, az / far * push); } }
+    /* never step closer than half a metre to anyone: wait, then find another way */
+    if (agents.some(q => { if (q === p) return false; const d = Math.hypot(p.x - q.x, p.z - q.z); return d < .53 && d < Math.hypot(ox - q.x, oz - q.z); })) { p.x = ox; p.z = oz; p.vx *= .5; p.vz *= .5; }
+    const m = Math.hypot(p.x - ox, p.z - oz); if (m > dt * .15) { let t = Math.atan2(p.x - ox, p.z - oz) - p.r; t = Math.atan2(Math.sin(t), Math.cos(t)); p.r += t * Math.min(1, dt * 7); } CROWD.walked(p, m);
+    if (p.path) { const end = p.path.p[p.path.p.length - 1], left = Math.hypot(end[0] - p.x, end[1] - p.z), todo = p.path.L - p.d + left; if (todo < p.best - .08) { p.best = todo; p.stuck = 0; } else p.stuck += dt;
+      if (left < .12 || (left < .7 && p.stuck > .8)) { p.path = null; p.stuck = 0; } else if (p.stuck > (p.staff ? .9 : 1.6)) { p.tries = (p.tries || 0) + 1; if (p.staff || p.tries % 2) around(p); else stroll(p); } }
+    p.go += ((p.path ? 1 : 0) - p.go) * Math.min(1, dt * 5); };
+  const crowdStep = dt => { for (let left = Math.min(dt, .25); left > 0; left -= .05) { const h = Math.min(left, .05);
+      walkers.forEach(p => { if (!p.path && (p.wait -= h) < 0) { stroll(p); if (p.path) p.wait = 2 + D.rnd() * 9; } });
+      agents.forEach(p => { const was = p.path; move(p, h); if (p.staff && was && !p.path) { const cb = p.staff.cb; p.staff.cb = null; cb && cb(); } else if (p.staff && !p.path && p.look !== undefined) { let t = p.look - p.r; t = Math.atan2(Math.sin(t), Math.cos(t)); p.r += t * Math.min(1, h * 6); } }); }
+    agents.forEach(p => { if (p.staff) p.staff.g.position.set(p.x, 0, p.z); CROWD.place(p); }); };
   const seat = () => { CROWD.clear(p => p.stays); const S1 = (k, x, z, r, y = .2) => CROWD.add({ c: guest(k), clip: 'sit', x, y, z, r, s: size(k), t: k * 1.37 % 8 }), S2 = (c, k, x, z, r) => CROWD.add({ c, x, z, r, t: k * 1.91 % 8 });
     D.slots.forEach((s, i) => { if (s.status === 'busy') { const f = front(s, 1); S1(i, f[0], f[1], s.r + Math.PI); } });
     D.tables.forEach((t, ti) => { for (let i = 0; i < t.players; i++) { const [x, z, a] = t.seatPos[i], k = 200 + ti * 7 + i; if (t.type === 'Roulette') S2(guest(k), k, x, z, Math.PI); else S1(k, x, z, a + Math.PI); } S2(DEALER[/Ines|Mei|Lucia|Hana|Ruth|Nadia/.test(t.dealer) ? 1 : 0], ti, t.x + (t.type === 'Roulette' ? .5 : 0), t.z - (t.type === 'Blackjack' ? .98 : t.type === 'Roulette' ? 1.15 : 1.5), 0); });
@@ -145,7 +182,12 @@ const S = (() => {
   const itemAt = (px, py) => { m2.set(px / w * 2 - 1, 1 - py / h * 2); ray.setFromCamera(m2, cam); const a = ray.intersectObjects([hit, ...hits], false)[0]; return !a ? null : a.object === hit ? D.slots[a.instanceId] : a.object.userData.item; };
   let sel = null; const select = it => { sel = it; ring.visible = !!it && it.kind !== 'player'; if (it) fitRing(ring, it); };
   const hover = it => { hoverRing.visible = !!it && it !== sel; if (it) fitRing(hoverRing, it); };
-  const send = (id, item, cb) => { const q = staffM.find(s => s.s.id === id), f = front(item, 1.5); q.path = measure(route([q.g.position.x, q.g.position.z], [f[0] + .5, f[1] + .3])); q.d = 0; q.cb = cb; };
+  /* walk a member of staff to a point; they turn to face `look` when they arrive */
+  const walkTo = (id, to, cb, look) => { const q = staffM.find(s => s.s.id === id), p = q.p; p.look = undefined; go(p, to); q.cb = () => { p.look = look ? Math.atan2(look.x - p.x, look.z - p.z) : Math.PI / 4; cb && cb(); }; };
+  const beside = (it, side) => { if (it.kind === 'table') return [it.x + 1.25, it.z - 1.7]; const f = front(it, 1.7), r = it.kind === 'slot' ? it.r : 0; return [f[0] + Math.cos(r) * side, f[1] - Math.sin(r) * side]; };
+  /* lamp on top of a machine that is waiting for someone */
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 20, 14), new THREE.MeshBasicMaterial({ toneMapped: false })); lamp.visible = false; scene.add(lamp);
+  const setLamp = (it, c, blink) => { lamp.visible = !!it; if (!it) return; lamp.position.set(it.x - Math.sin(it.r) * .12, 2.66, it.z - Math.cos(it.r) * .12); lamp.material.color.set(c); lamp.userData.blink = blink; };
   let dark = false; const night = on => { dark = on; scene.background.set(on ? 0x15101a : 0xc9c0b7); ground.visible = !on; scene.environment = on ? envNight : envDay; hemi.intensity = on ? .1 : .16; sun.intensity = on ? .28 : 1.75; sun.color.set(on ? 0x93a8ff : 0xffe9cc); fill.intensity = on ? .1 : .28; glows.forEach(l => l.visible = on); washM.opacity = on ? .85 : .28; renderer.shadowMap.needsUpdate = true; };
 
   /* ---- isolated preview of the selected object ---- */
@@ -160,9 +202,8 @@ const S = (() => {
     const real = clock.getDelta(), dt = Math.min(.05, real); T += dt;
     if (fly) { fly.k = Math.min(1, fly.k + Math.min(.2, real) / 1.1); const e = 1 - Math.pow(1 - fly.k, 3); ctl.target.lerpVectors(fly.from.t, v.set(fly.x, 0, fly.z), e); cam.position.copy(ctl.target).add(fly.from.p); cam.zoom = fly.from.z * Math.pow(fly.zoom / fly.from.z, e); cam.updateProjectionMatrix(); if (fly.k === 1) fly = null; }
     ctl.target.x = Math.max(-34, Math.min(34, ctl.target.x)); ctl.target.z = Math.max(-26, Math.min(28, ctl.target.z)); ctl.update();
-    walkers.forEach(p => { if (!p.path) { p.wait -= dt; if (p.wait < 0) { const g = D.rnd() < .75 ? front(D.pick(D.slots), 1.9) : D.pick([[14, -9], [5.8, 2], [0, 18], [18, -9.5], [5.5, 10]]); p.path = measure(route([p.x, p.z], g)); p.d = 0; } } else { const ox = p.x, oz = p.z; p.d += dt * p.v * Math.max(.15, p.go); [p.x, p.z] = along(p.path, p.d); const m = Math.hypot(p.x - ox, p.z - oz); if (m > .0005) { let t = Math.atan2(p.x - ox, p.z - oz) - p.r; t = Math.atan2(Math.sin(t), Math.cos(t)); p.r += t * Math.min(1, dt * 7); } CROWD.walked(p, m); if (p.d >= p.path.L) { p.path = null; p.wait = 2 + D.rnd() * 9; } } p.go += ((p.path ? 1 : 0) - p.go) * Math.min(1, dt * 5); CROWD.place(p); });
-    staffM.forEach(q => { if (q.path) { q.d += dt * 2.3; const [x, z] = along(q.path, q.d); if (Math.hypot(x - q.g.position.x, z - q.g.position.z) > .001) q.g.rotation.y = Math.atan2(x - q.g.position.x, z - q.g.position.z); q.g.position.set(x, 0, z); if (q.d >= q.path.L) { q.path = null; q.cb && q.cb(); } } });
-    staffM.forEach(({ g, p, path }) => { const m = Math.hypot(g.position.x - p.x, g.position.z - p.z); p.x = g.position.x; p.z = g.position.z; let t = g.rotation.y - p.r; t = Math.atan2(Math.sin(t), Math.cos(t)); p.r += t * Math.min(1, dt * 8); CROWD.walked(p, m); p.go += ((path ? 1 : 0) - p.go) * Math.min(1, dt * 6); CROWD.place(p); });
+    crowdStep(dt);
+    if (lamp.userData.blink) lamp.scale.setScalar(still ? 1.2 : 1 + .45 * Math.max(0, Math.sin(T * 7)));
     CROWD.step(dt);
     if (!still) { wheels.forEach(o => o.rotation.y += dt * .8); }
     if (line) { const n = Math.min(DOTS, Math.floor(line.L / .75)), off = still ? 0 : (T * .8 % .75); for (let i = 0; i < n; i++) { const [x, z] = along(line, i * .75 + off); o3.position.set(x, .1, z); o3.rotation.set(-Math.PI / 2, 0, 0); o3.scale.set(1, 1, 1); o3.updateMatrix(); dots.setMatrixAt(i, o3.matrix); } dots.count = n; dots.instanceMatrix.needsUpdate = true; }
@@ -173,5 +214,5 @@ const S = (() => {
   addEventListener('resize', resize);
   /* clean still of the current view, for the landing page and case study */
   const shot = (W2, H2, x, z, zoom) => { const u = 76 / W2; renderer.setPixelRatio(1); renderer.setSize(W2, H2, false); cam.clearViewOffset(); cam.left = -u * W2 / 2; cam.right = u * W2 / 2; cam.top = u * H2 / 2; cam.bottom = -u * H2 / 2; cam.zoom = zoom; ctl.target.set(x, 0, z); cam.position.copy(ctl.target).add(DIR); cam.lookAt(ctl.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const d = canvas.toDataURL('image/jpeg', .88); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); resize(); return d; };
-  return { shot, start() { night(false); paint(); seat(); resize(); frame(); }, inset, resize, flyTo, zoomBy, project, itemAt, select, hover, preview: pv, send, night, front, chain, drawRoute, playTicket, stopTicket, staffM, canvas, onFrame, repaint() { paint(); seat(); }, setColour(m) { mode = m; paint(); } };
+  return { shot, start() { night(false); paint(); seat(); resize(); frame(); }, inset, resize, flyTo, zoomBy, project, itemAt, select, hover, preview: pv, walkTo, beside, agents, free, crowdStep, setLamp, night, front, chain, drawRoute, playTicket, stopTicket, staffM, canvas, onFrame, repaint() { paint(); seat(); }, setColour(m) { mode = m; paint(); } };
 })();

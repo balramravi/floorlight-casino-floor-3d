@@ -70,6 +70,7 @@ const D = (() => {
     { id: 'megan', name: 'Megan', role: 'Slot attendant', x: -9, z: -3, color: 0xe08a1e },
     { id: 'marcus', name: 'Marcus', role: 'Cash technician', x: 24, z: -12.5, color: 0xe08a1e },
     { id: 'tomas', name: 'Tomás', role: 'Chip runner', x: 9, z: -13.5, color: 0xe08a1e },
+    { id: 'daniel', name: 'Daniel', role: 'Cage cashier', x: 7.4, z: -17, color: 0xe08a1e },
     { id: 'amelia', name: 'Amelia', role: 'Player host', x: 5, z: 6, color: 0xe08a1e }];
 
   const alerts = [
@@ -81,7 +82,25 @@ const D = (() => {
       steps: ['Requested', 'Runner sent', 'At table', 'Dealer counts in', 'Tray full'] },
     { id: 'a4', at: 'S-112', area: 'players', level: 'mid', title: 'Nora is close to her own limit', sub: '$280 of the $300 loss limit she set', staff: 'amelia', act: 'Send Amelia',
       steps: ['Near limit', 'Host sent', 'With guest', 'Checked in', 'Logged'] }];
-  alerts.forEach(a => a.step = 0);
+  /* how each job plays out: what is happening at each step, what goes in the log, and what is kept at the end */
+  const play = {
+    a1: { short: 'Jackpot at S-058', helper: 'daniel', hitAt: -60,
+      doing: ['The machine has locked itself. The guest is waiting.', 'Megan is walking over. Daniel is bringing $4,820 from the cage.', 'Megan checks the guest’s ID and the win. Daniel is on his way with the cash.', 'The guest signs the tax form. Megan counts out $4,820 and Daniel witnesses it.'],
+      log: ['$4,820 win. Machine locks', 'Megan and Daniel sent', 'Megan arrives, checks ID and win', '$4,820 paid, Daniel witnesses', 'Machine unlocked, guest plays on'],
+      end: { title: 'Jackpot paid', wait: ['Guest waited', 0, 3], facts: [['Paid in cash', '$4,820'], ['Paid by', 'Megan'], ['Witness', 'Daniel'], ['Tax form W-2G', 'Signed']] } },
+    a2: { short: 'K-03 low on cash', hitAt: -240,
+      doing: ['Guests can still use it, but it will run out soon.', 'Marcus is walking over with the cash.', 'Marcus opens the kiosk and checks what is left.', 'Marcus loads the cash and the kiosk counts it.'],
+      log: ['Kiosk drops to 9%', 'Marcus sent', 'Marcus opens the kiosk', '$26,100 loaded and counted', 'Kiosk back in service'],
+      end: { title: 'Kiosk refilled', wait: ['Time to fix', 1, 4], facts: [['Cash added', '$26,100'], ['Cash level', '9% to 96%'], ['Refilled by', 'Marcus'], ['Count', 'Matched']] } },
+    a3: { short: 'BJ-06 needs chips', hitAt: -120,
+      doing: ['Play continues while the table waits.', 'Tomás is walking over with the chips.', 'Tomás hands the chips to Diego.', 'Diego counts the chips in on the table, in view of the guests.'],
+      log: ['Diego asks for chips', 'Fill approved, Tomás sent', 'Tomás reaches the table', '$26,400 counted in', 'Both sign, play continues'],
+      end: { title: 'Chips delivered', wait: ['Time to deliver', 1, 4], facts: [['Chips added', '$26,400'], ['Chip tray', '22% to 88%'], ['Delivered by', 'Tomás'], ['Counted by', 'Diego']] } },
+    a4: { short: 'Check in with Nora', hitAt: -180,
+      doing: ['Nora has $20 left before the limit she set.', 'Amelia is walking over.', 'Amelia says hello and mentions the limit, away from other guests.', 'Nora decides what to do next. Amelia does not offer anything to keep her playing.'],
+      log: ['Nora reaches $280 of $300', 'Amelia sent', 'Amelia is with Nora', 'Nora keeps her limit', 'Check-in logged'],
+      end: { title: 'Guest checked in', wait: ['Time to check in', 1, 2], facts: [['Nora’s choice', 'Keep the $300 limit'], ['Offers', 'Still paused'], ['Checked in by', 'Amelia']] } } };
+  alerts.forEach(a => Object.assign(a, play[a.id], { step: 0, times: [] }));
 
   const ticket = { id: 'TK-88213', amount: 1284.6, from: 'S-031', steps: [
     { t: 'Printed', s: 'S-031, 21:12' }, { t: 'Carried', s: '6 min' }, { t: 'Kiosk K-02', s: 'Over $1,000 limit' }, { t: 'Cage', s: 'Paid 21:24' }, { t: 'Matched', s: 'Books balance' }] };
