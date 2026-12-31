@@ -252,6 +252,12 @@ const S = (() => {
   const onBuilding = (px, py) => { if (view || wide > 0) return false; m2.set(px / w * 2 - 1, 1 - py / h * 2); ray.setFromCamera(m2, cam); return ext.boxes.some(b => ray.ray.intersectsBox(b)); };
   const flyTo = (x, z, zoom, instant, secs = 1.1) => { const from = { t: ctl.target.clone(), z: cam.zoom, p: cam.position.clone().sub(ctl.target) }; fly = { from, x, z, zoom, secs, k: instant || still ? 1 : 0 }; };
   canvas.addEventListener('pointerdown', () => fly = null); canvas.addEventListener('wheel', () => fly = null, { passive: true });
+  /* the turn dial: a angle in radians round the building, b tilt */
+  const sph = new THREE.Spherical(), sph2 = new THREE.Spherical(), off = new THREE.Vector3();
+  const angle = () => Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z) - Math.PI / 4;
+  const turn = (a, b = 0) => { fly = null; sph.setFromVector3(off.copy(cam.position).sub(ctl.target)); sph.theta += a; sph.phi = Math.max(ctl.minPolarAngle, Math.min(ctl.maxPolarAngle, sph.phi + b)); cam.position.copy(ctl.target).add(off.setFromSpherical(sph)); };
+  const swing = (p, e) => { sph.setFromVector3(p); sph2.setFromVector3(DIR); const d = Math.atan2(Math.sin(sph2.theta - sph.theta), Math.cos(sph2.theta - sph.theta)); sph.theta += d * e; sph.phi += (sph2.phi - sph.phi) * e; return off.setFromSpherical(sph); };
+  const face = () => { if (fly) fly.face = true; else { cam.position.copy(ctl.target).add(DIR); } };
   const zoomBy = f => { fly = null; cam.zoom = Math.max(.4, Math.min(14, cam.zoom * f)); cam.updateProjectionMatrix(); };
   /* change floor. The camera moves with floor 2 as it drops to ground level, so the picture does not jump */
   const setView = n => { if (n === view) return; const was = view; view = n; F[1].visible = shown(1); F[2].visible = shown(2) && !shutUp(); F[2].position.y = base(2); ground.visible = !dark && n !== 2; shaft.visible = n === 0 && wide > 0; ext.group.visible = n === 0 && wide < 1; cast2.forEach(o => o.castShadow = n !== 0); CROWD.shadows(n !== 0);
@@ -282,7 +288,7 @@ const S = (() => {
   const clock = new THREE.Clock(); let T = 0, fc = 0; const onFrame = [];
   const frame = () => {
     const real = clock.getDelta(), dt = Math.min(.05, real); T += dt;
-    if (fly) { fly.k = Math.min(1, fly.k + Math.min(.2, real) / fly.secs); const e = 1 - Math.pow(1 - fly.k, 3); ctl.target.lerpVectors(fly.from.t, v.set(fly.x, 0, fly.z), e); cam.position.copy(ctl.target).add(fly.from.p); cam.zoom = fly.from.z * Math.pow(fly.zoom / fly.from.z, e); cam.updateProjectionMatrix(); if (fly.k === 1) fly = null; }
+    if (fly) { fly.k = Math.min(1, fly.k + Math.min(.2, real) / fly.secs); const e = 1 - Math.pow(1 - fly.k, 3); ctl.target.lerpVectors(fly.from.t, v.set(fly.x, 0, fly.z), e); cam.position.copy(ctl.target).add(fly.face ? swing(fly.from.p, e) : fly.from.p); cam.zoom = fly.from.z * Math.pow(fly.zoom / fly.from.z, e); cam.updateProjectionMatrix(); if (fly.k === 1) fly = null; }
     if (anim) { anim.t += Math.min(.1, real) / 2.6; const k = Math.min(1, anim.t); setWide(anim.from + (anim.to - anim.from) * k); if (k === 1) { const f = anim.cb; anim = null; f(); } }
     ctl.update();
     /* keep the building in reach. The camera moves back with its target, or the view would tilt and drift away */
@@ -299,5 +305,5 @@ const S = (() => {
   addEventListener('resize', resize);
   /* clean still of the current view, for the landing page and case study */
   const shot = (W2, H2, x, z, zoom) => { const u = 76 / W2; renderer.setPixelRatio(1); renderer.setSize(W2, H2, false); cam.clearViewOffset(); cam.left = -u * W2 / 2; cam.right = u * W2 / 2; cam.top = u * H2 / 2; cam.bottom = -u * H2 / 2; cam.zoom = zoom; ctl.target.set(x, 0, z); cam.position.copy(ctl.target).add(DIR); cam.lookAt(ctl.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); const d = canvas.toDataURL('image/jpeg', .88); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); resize(); return d; };
-  return { glow, outside, onBuilding, get wide() { return wide; }, setView, floorAt, shown, showTrip, lift, grids, get view() { return view; }, shot, start() { F[2].visible = shaft.visible = ext.group.visible = false; night(false); paint(); seat(); resize(); frame(); }, inset, resize, flyTo, zoomBy, project, itemAt, select, hover, preview: pv, walkTo, beside, agents, free, crowdStep, setLamp, night, front, chain, drawRoute, playTicket, stopTicket, staffM, canvas, onFrame, repaint() { paint(); seat(); }, setColour(m) { mode = m; paint(); } };
+  return { glow, outside, onBuilding, get wide() { return wide; }, setView, floorAt, shown, showTrip, lift, grids, get view() { return view; }, shot, start() { F[2].visible = shaft.visible = ext.group.visible = false; night(false); paint(); seat(); resize(); frame(); }, inset, resize, flyTo, zoomBy, turn, angle, face, project, itemAt, select, hover, preview: pv, walkTo, beside, agents, free, crowdStep, setLamp, night, front, chain, drawRoute, playTicket, stopTicket, staffM, canvas, onFrame, repaint() { paint(); seat(); }, setColour(m) { mode = m; paint(); } };
 })();
