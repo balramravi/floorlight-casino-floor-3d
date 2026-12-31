@@ -1,4 +1,4 @@
-/* The crowd. Each of the 14 models is drawn once for all its copies; the graphics card poses every copy
+/* The crowd. Each of the 23 models is drawn once for all its copies; the graphics card poses every copy
    from a small table of bone positions, so a hundred people can move at once. */
 const CROWD = (() => {
   const raw = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
@@ -26,7 +26,9 @@ const CROWD = (() => {
     const an = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3); an.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAnim', an);
     const t = new THREE.Texture(); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; if (!--left) ready(); }; im.src = c.t;
     const bones = table(c, raw(c.b, Float32Array), raw(c.iv, Float32Array)), m = new THREE.InstancedMesh(g, patch(new THREE.MeshStandardMaterial({ map: t, roughness: .78, alphaTest: .35, shadowSide: THREE.BackSide }), bones, true), CAP);
-    m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide, map: t, alphaTest: .5 }), bones, false); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData = { an, g: c.g, list: [] }; scene.add(m); return m; }); };
+    m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.BackSide, map: t, alphaTest: .5 }), bones, false);
+    const dm = m.customDepthMaterial; dm.clone = () => dm; /* three.js clones this for cut-out textures, and a clone would lose the posing and cast the wrong shadow */
+    m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData = { an, g: c.g, list: [] }; scene.add(m); return m; }); };
 
   const o = new THREE.Object3D(), id = Object.fromEntries(chars.map((c, i) => [c.id, i]));
   const place = p => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.r, 0); o.scale.setScalar(p.s); o.updateMatrix(); const m = meshes[p.c]; m.setMatrixAt(p.i, o.matrix); m.instanceMatrix.needsUpdate = true; };

@@ -119,11 +119,14 @@ const S = (() => {
   const front = (it, d = 1) => it.kind === 'table' ? it.type === 'Blackjack' ? [it.x, it.z + 2] : [it.x, it.z + 1.7] : it.kind === 'cage' ? [14.7, -15.2] : it.kind === 'kiosk' ? [it.x, it.z + 1.1] : [it.x + Math.sin(it.r) * d, it.z + Math.cos(it.r) * d];
 
   /* ---- people ---- */
-  CROWD.init(scene); const W = 30, GUESTS = [0, 7, 1, 8, 2, 9, 3, 10, 4, 11, 5, 12], DEALER = [CROWD.id.Business_Male_04, CROWD.id.Business_Female_01];
+  CROWD.init(scene); const W = 30, GUESTS = [0, 7, 1, 8, 2, 9, 3, 10, 4, 11, 5, 12], look = n => CROWD.id['Business_' + n];
+  /* the five named staff each have a look nobody else has; dealers, cashiers and the bartender share the other six, never twice in a row of tables */
+  const STAFF = { megan: 'Female_02', amelia: 'Female_03', marcus: 'Male_07', tomas: 'Male_06', daniel: 'Male_02' }, CASHIERS = ['Female_04', 'Male_03', 'Female_01', 'Male_01'], BARTENDER = 'Male_04',
+    DEALER = { Ines: 'Female_01', Kofi: 'Male_05', Mei: 'Female_04', Sam: 'Male_01', Lucia: 'Female_04', Arjun: 'Male_03', Hana: 'Female_01', Theo: 'Male_04', Ruth: 'Female_01', Diego: 'Male_01', Nadia: 'Female_04', Owen: 'Male_05' };
   const guest = k => GUESTS[(k * 7 + (k >> 3)) % 12], size = k => .97 + (k * 5 % 7) * .01;
   const walkers = [], spot = () => { for (let i = 0; i < 60; i++) { const x = D.between(-26, 6), z = D.between(-18, 18); if (free(x, z) && walkers.every(q => Math.hypot(q.x - x, q.z - z) > 1.2)) return { x, z }; } return { x: 6, z: 0 }; };
   for (let i = 0; i < W; i++) walkers.push(CROWD.add({ c: guest(i + 3), s: size(i), ...spot(), r: D.between(0, 6), t: D.between(0, 8), wait: D.between(0, 6), v: D.between(.8, 1.25), stays: true }));
-  const staffM = D.staff.map((s, i) => { const g = new THREE.Group(), r = MD.mesh(at(new THREE.RingGeometry(.4, .52, 40), 0, .06, 0, -Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0932b, toneMapped: false }), false); g.add(r); g.position.set(s.x, 0, s.z); g.rotation.y = Math.PI / 4; scene.add(g); return { s, g, p: CROWD.add({ c: DEALER[/Megan|Amelia/.test(s.name) ? 1 : 0], x: s.x, z: s.z, r: Math.PI / 4, t: i * 2, stays: true }) }; });
+  const staffM = D.staff.map((s, i) => { const g = new THREE.Group(), r = MD.mesh(at(new THREE.RingGeometry(.4, .52, 40), 0, .06, 0, -Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf0932b, toneMapped: false }), false); g.add(r); g.position.set(s.x, 0, s.z); g.rotation.y = Math.PI / 4; scene.add(g); return { s, g, p: CROWD.add({ c: look(STAFF[s.id]), x: s.x, z: s.z, r: Math.PI / 4, t: i * 2, stays: true }) }; });
   /* ---- moving through a crowd ----
      Everyone follows their route, steps to their right around people in the way, and never enters a closed cell. */
   const agents = [...walkers, ...staffM.map(q => Object.assign(q.p, { staff: q, v: 2.3 }))], GAP = .62;
@@ -153,8 +156,8 @@ const S = (() => {
     agents.forEach(p => { if (p.staff) p.staff.g.position.set(p.x, 0, p.z); CROWD.place(p); }); };
   const seat = () => { CROWD.clear(p => p.stays); const S1 = (k, x, z, r, y = .2) => CROWD.add({ c: guest(k), clip: 'sit', x, y, z, r, s: size(k), t: k * 1.37 % 8 }), S2 = (c, k, x, z, r) => CROWD.add({ c, x, z, r, t: k * 1.91 % 8 });
     D.slots.forEach((s, i) => { if (s.status === 'busy') { const f = front(s, 1); S1(i, f[0], f[1], s.r + Math.PI); } });
-    D.tables.forEach((t, ti) => { for (let i = 0; i < t.players; i++) { const [x, z, a] = t.seatPos[i], k = 200 + ti * 7 + i; if (t.type === 'Roulette') S2(guest(k), k, x, z, Math.PI); else S1(k, x, z, a + Math.PI); } S2(DEALER[/Ines|Mei|Lucia|Hana|Ruth|Nadia/.test(t.dealer) ? 1 : 0], ti, t.x + (t.type === 'Roulette' ? .5 : 0), t.z - (t.type === 'Blackjack' ? .98 : t.type === 'Roulette' ? 1.15 : 1.5), 0); });
-    for (let i = 0; i < 4; i++) S2(DEALER[(i + 1) % 2], i + 20, 11 + i * 3.68, -17.3, 0); [0, 1, 4, 5, 8].forEach((i, n) => { const a = i * Math.PI / 6; S1(300 + n, .6 + Math.sin(a) * 3.1, 12 + Math.cos(a) * 3.1, a + Math.PI, .31); }); S2(DEALER[0], 31, .6, 13.35, 0); };
+    D.tables.forEach((t, ti) => { for (let i = 0; i < t.players; i++) { const [x, z, a] = t.seatPos[i], k = 200 + ti * 7 + i; if (t.type === 'Roulette') S2(guest(k), k, x, z, Math.PI); else S1(k, x, z, a + Math.PI); } S2(look(DEALER[t.dealer]), ti, t.x + (t.type === 'Roulette' ? .5 : 0), t.z - (t.type === 'Blackjack' ? .98 : t.type === 'Roulette' ? 1.15 : 1.5), 0); });
+    for (let i = 0; i < 4; i++) S2(look(CASHIERS[i]), i + 20, 11 + i * 3.68, -17.3, 0); [0, 1, 4, 5, 8].forEach((i, n) => { const a = i * Math.PI / 6; S1(300 + n, .6 + Math.sin(a) * 3.1, 12 + Math.cos(a) * 3.1, a + Math.PI, .31); }); S2(look(BARTENDER), 31, .6, 13.35, 0); };
 
   /* ---- overlays: selection ring, route dots, ticket ---- */
   /* selection: a bold ring on the floor, plus a faint copy that shows through anything in front */
