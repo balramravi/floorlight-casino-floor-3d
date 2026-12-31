@@ -27,7 +27,7 @@ Download the project, then open `index.html` for the landing page, or `demo.html
 | `js/data.js` | The simulated casino |
 | `js/models.js` | Machines, tables and materials, drawn in code |
 | `js/people.js` | Draws and animates the crowd |
-| `js/people-data.js` | The 14 people and their movements |
+| `js/people-data.js` | The 23 people and their movements |
 | `js/scene.js` | Building, lighting, camera and routes |
 | `js/ui.js` | Panels, search, alerts and tour |
 
