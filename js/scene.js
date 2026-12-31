@@ -7,8 +7,8 @@ const S = (() => {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.localClippingEnabled = true;
   const scene = new THREE.Scene(); scene.background = new THREE.Color();
   const envDay = MD.env(renderer, false), envNight = MD.env(renderer, true);
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
-  const DIR = new THREE.Vector3(1, 1.05, 1).normalize().multiplyScalar(140);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+  const DIR = new THREE.Vector3(1, 1.05, 1).normalize().multiplyScalar(700);
   cam.position.copy(DIR);
   const ctl = new THREE.OrbitControls(cam, canvas);
   Object.assign(ctl, { enableDamping: true, dampingFactor: .12, minZoom: .4, maxZoom: 14, minPolarAngle: .35, maxPolarAngle: 1.25, screenSpacePanning: false });
@@ -36,7 +36,7 @@ const S = (() => {
   const rep = (t, x, y) => { t.repeat.set(x, y); return t; };
 
   /* ---- floor, carpet, shell ---- */
-  const ground = flatP(400, 400, MD.std(0xb9b0a8, .95), 0, -.35, 0); ground.material.map = rep(MD.tex(512, 512, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(60,50,44,${MD.R() * .09})`; g.fillRect(MD.R() * w, MD.R() * w, 2, 2); } g.strokeStyle = 'rgba(70,60,52,.22)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w); }), 130, 130);
+  const ground = flatP(1600, 1600, MD.std(0xb9b0a8, .95), 0, -.35, 0); ground.material.map = rep(MD.tex(512, 512, (g, w) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(60,50,44,${MD.R() * .09})`; g.fillRect(MD.R() * w, MD.R() * w, 2, 2); } g.strokeStyle = 'rgba(70,60,52,.22)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w); }), 520, 520);
   scene.add(ground);
   const slabM = new THREE.MeshStandardMaterial({ map: rep(MD.marble(), 15, 10), roughness: .13, metalness: .04 });
   box(62, .35, 42, MD.std(0xcfc4b5, .6), 0, -.352, 0); flatP(61.6, 41.6, slabM, 0, .002, 0);
@@ -62,7 +62,7 @@ const S = (() => {
   /* ---- entrance, drive, plants ---- */
   const out = new THREE.Group(); box(10.4, .06, 5.2, MD.std(0x6a1f3d, 1), 0, -.35, 24.4, out); for (const x of [-5, 5]) for (const z of [21.4, 26.6]) { cyl(.17, 3.9, M.brass, x, -.35, z, out); cyl(.3, .3, M.stone, x, -.35, z, out); cyl(.26, .14, M.brass, x, 3.4, z, out); }
   box(11.4, .42, 6.4, M.ivory, 0, 3.55, 24, out, .06); box(11.5, .07, 6.5, M.brass, 0, 3.52, 24, out); for (let i = 0; i < 12; i++) mAdd(out, at(MD.Sp(.055, 8, 6), -5.2 + i * .945, 3.5, 27.26), M.lamp, false); mAdd(out, at(new THREE.PlaneGeometry(7, .78), 0, 4.36, 27.0), MD.sign('The Juniper', 7, .78), false); box(7.2, .92, .1, M.brass, 0, 3.9, 26.92, out);
-  const roadM = MD.std(0x4b494b, .92); box(320, .05, 8, roadM, 0, -.35, 32, out); for (const z of [27.85, 36.15]) box(320, .12, .3, MD.std(0xb8afa4, .9), 0, -.35, z, out); for (let i = 0; i < 53; i++) box(2.4, .01, .13, MD.std(0xe9e3da, .8), -156 + i * 6, -.3, 32, out); root.add(MD.bake(out));
+  const roadM = MD.std(0x4b494b, .92); box(1400, .05, 8, roadM, 0, -.35, 32, out); for (const z of [27.85, 36.15]) box(1400, .12, .3, MD.std(0xb8afa4, .9), 0, -.35, z, out); for (let i = 0; i < 233; i++) box(2.4, .01, .13, MD.std(0xe9e3da, .8), -696 + i * 6, -.3, 32, out); root.add(MD.bake(out));
   const P1 = [MD.plant('palm', 1.45), MD.plant('bush', 1.1), MD.plant('bush', 1.35)], pl = (k, x, z, y = 0, r = x * 3) => place(P1[k].clone(), x, y, z, r);
   const PLANTS = [[-28.6, 18.6], [-7, 19.2], [7, 19.2], [29, 18.6], [5.8, -9.2], [29.4, -9.2], [5.8, 15], [29.2, 15.4], [-27.6, -19.3], [5.6, -19.2]]; PLANTS.forEach(p => pl(0, ...p));
   for (let i = 0; i < 9; i++) { const x = -44 + i * 11; if (Math.abs(x) > 9) pl(2, x, 24.5, -.35); if (i < 7) pl(1, 34, -20 + i * 7, -.35); }
@@ -284,7 +284,9 @@ const S = (() => {
     const real = clock.getDelta(), dt = Math.min(.05, real); T += dt;
     if (fly) { fly.k = Math.min(1, fly.k + Math.min(.2, real) / fly.secs); const e = 1 - Math.pow(1 - fly.k, 3); ctl.target.lerpVectors(fly.from.t, v.set(fly.x, 0, fly.z), e); cam.position.copy(ctl.target).add(fly.from.p); cam.zoom = fly.from.z * Math.pow(fly.zoom / fly.from.z, e); cam.updateProjectionMatrix(); if (fly.k === 1) fly = null; }
     if (anim) { anim.t += Math.min(.1, real) / 2.6; const k = Math.min(1, anim.t); setWide(anim.from + (anim.to - anim.from) * k); if (k === 1) { const f = anim.cb; anim = null; f(); } }
-    if (!fly) ctl.target.x = Math.max(-34, Math.min(34, ctl.target.x)); if (!fly) ctl.target.z = Math.max(-26, Math.min(28, ctl.target.z)); ctl.update();
+    ctl.update();
+    /* keep the building in reach. The camera moves back with its target, or the view would tilt and drift away */
+    if (!fly) { const t = ctl.target, dx = Math.max(-34, Math.min(34, t.x)) - t.x, dz = Math.max(-26, Math.min(28, t.z)) - t.z; if (dx || dz) { t.x += dx; t.z += dz; cam.position.x += dx; cam.position.z += dz; } }
     crowdStep(dt);
     for (const k in lamps) if (lamps[k].userData.blink) lamps[k].scale.setScalar(still ? 1.2 : 1 + .45 * Math.max(0, Math.sin(T * 7)));
     CROWD.step(dt);
