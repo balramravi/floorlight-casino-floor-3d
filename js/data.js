@@ -6,11 +6,11 @@ const D = (() => {
   const between = (a, b) => a + rnd() * (b - a);
 
   const GAMES = ['Copper Canyon', 'Moon Garden', 'Pearl Diver', 'Wild Meridian', 'Lucky Lantern', 'Dragon Tide'];
-  const slots = [];
+  const slots = []; let floor = 1;
   const slot = (x, z, r) => {
-    const n = slots.length + 1, g = Math.floor(rnd() * 6), denom = pick([0.01, 0.01, 0.05, 0.25, 1]);
+    const n = floor === 1 ? slots.length + 1 : 201 + slots.filter(s => s.f === 2).length, g = Math.floor(rnd() * 6), denom = pick([0.01, 0.01, 0.05, 0.25, 1]);
     const coin = Math.round(between(1800, 14800)), theo = +between(6.5, 11).toFixed(1);
-    slots.push({ kind: 'slot', id: 'S-' + String(n).padStart(3, '0'), x, z, r, game: GAMES[g], g, denom, coin, theo,
+    slots.push({ kind: 'slot', f: floor, id: 'S-' + String(n).padStart(3, '0'), x, z, r, game: GAMES[g], g, denom, coin, theo,
       win: Math.round(coin * (theo + between(-7, 6)) / 100), status: rnd() < 0.6 ? 'busy' : 'free', tickets: Math.round(between(4, 31)) });
   };
   const bank = (cx, cz, n, r) => { for (const s of [1, -1]) for (let i = 0; i < n; i++) {
@@ -28,7 +28,7 @@ const D = (() => {
   const tables = [];
   const table = (id, type, x, z, seats, min) => {
     const players = Math.max(1, Math.round(between(1, seats))), drop = Math.round(between(60, 320)) * 100;
-    tables.push({ kind: 'table', id, type, x, z, r: 0, seats, players, min, drop, win: Math.round(drop * between(0.08, 0.27)),
+    tables.push({ kind: 'table', f: floor, id, type, x, z, r: 0, seats, players, min, drop, win: Math.round(drop * between(0.08, 0.27)),
       dealer: DEALERS[tables.length], pace: Math.round(type === 'Roulette' ? between(32, 40) : between(58, 76)), float: Math.round(between(55, 95)) });
   };
   [10, 15.2, 20.4, 25.6].forEach((x, i) => table('BJ-0' + (i + 1), 'Blackjack', x, -4.5, 6, [15, 25, 25, 50][i]));
@@ -37,9 +37,9 @@ const D = (() => {
   [10, 15.2, 20.4, 25.6].forEach((x, i) => table('BJ-0' + (i + 5), 'Blackjack', x, 9.4, 6, [15, 15, 25, 100][i]));
   tables.find(t => t.id === 'BJ-06').float = 22;
 
-  const kiosks = [12, 15, 18, 21].map((x, i) => ({ kind: 'kiosk', id: 'K-0' + (i + 1), x, z: -11.6, r: 0,
+  const kiosks = [12, 15, 18, 21].map((x, i) => ({ kind: 'kiosk', f: 1, id: 'K-0' + (i + 1), x, z: -11.6, r: 0,
     cash: [71, 58, 9, 64][i], paid: [18420, 22165, 31780, 14905][i], tickets: [96, 121, 174, 83][i] }));
-  const cage = { kind: 'cage', id: 'Main cage', x: 16.5, z: -16.2, r: 0, paid: 64310, tickets: 58 };
+  const cage = { kind: 'cage', f: 1, id: 'Main cage', x: 16.5, z: -16.2, r: 0, paid: 64310, tickets: 58 };
 
   const byId = id => slots.find(s => s.id === id) || tables.find(t => t.id === id) || kiosks.find(k => k.id === id);
 
@@ -66,16 +66,33 @@ const D = (() => {
   });
   [stops[5].at].forEach(id => byId(id).status = 'busy');
 
+  /* ---- floor 2: more slots, a poker room and a bar. Built last so floor 1 keeps its numbers ---- */
+  floor = 2; { const from = slots.length;
+    bank(-15.5, -8.6, 6, 0); bank(-5, -8.6, 6, 0); pod(-17, -1.4, 6, 1.25); pod(-10, -1.4, 6, 1.25); pod(-3, -1.4, 6, 1.25);
+    bank(-14.5, 6, 5, 0); bank(-5.5, 6, 5, 0); pod(-16.5, 12.6, 6, 1.25); pod(-3.5, 12.6, 6, 1.25);
+    slots.slice(from).forEach((s, i) => { s.shape = Array.from({ length: 12 }, () => between(.65, 1.35)); if (i === 17) s.status = 'down'; }); }
+  [[11.4, -7.6, 1, 3, 'Grace'], [21.4, -7.6, 1, 3, 'Luis'], [11.4, 1, 2, 5, 'Naomi'], [21.4, 1, 5, 10, 'Eli']].forEach(([x, z, sb, bb, dealer], i) => { const pace = Math.round(between(27, 33));
+    /* the house earns a rake on each pot in poker, so there is no drop or hold */
+    tables.push({ kind: 'table', f: 2, id: 'PK-0' + (i + 1), type: 'Poker', x, z, r: 0, seats: 9, players: [8, 6, 9, 5][i], min: bb, blinds: `$${sb}/$${bb}`, buyIn: bb * 100, drop: 0, win: Math.round(between(780, 1460)), dealer, pace, float: 60, shape: Array.from({ length: 12 }, () => Math.round(pace * between(.86, 1.12))) }); tables[tables.length - 1].shape[11] = pace; });
+  [[23.4, 42, 9870, 61], [25.8, 77, 7415, 48]].forEach(([x, cash, paid, tickets], i) => { const k = { kind: 'kiosk', f: 2, id: 'K-0' + (i + 5), x, z: 9.8, r: 0, cash, paid, tickets }; k.shape = Array.from({ length: 12 }, (_, j) => Math.round(97 - (97 - cash) * Math.pow(j / 11, 1.15))); kiosks.push(k); });
+  Object.assign(byId('S-270'), { status: 'busy' }); byId('S-270').win -= 2640;
+  const floors = { 1: { name: 'Floor 1', what: 'Main floor' }, 2: { name: 'Floor 2', what: 'Slots and poker' } };
+  /* not at work right now, so not on the map */
+  const away = [{ name: 'Ryan', role: 'Slot attendant, floor 2', state: 'On a break' }];
+
   const staff = [
-    { id: 'megan', name: 'Megan', role: 'Slot attendant', x: -9, z: -3, color: 0xe08a1e },
-    { id: 'marcus', name: 'Marcus', role: 'Cash technician', x: 24, z: -12.5, color: 0xe08a1e },
-    { id: 'tomas', name: 'Tomás', role: 'Chip runner', x: 9, z: -13.5, color: 0xe08a1e },
-    { id: 'daniel', name: 'Daniel', role: 'Cage cashier', x: 7.4, z: -17, color: 0xe08a1e },
-    { id: 'amelia', name: 'Amelia', role: 'Player host', x: 5, z: 6, color: 0xe08a1e }];
+    { id: 'megan', name: 'Megan', role: 'Slot attendant', x: -9, z: -3, color: 0xe08a1e, f: 1 },
+    { id: 'marcus', name: 'Marcus', role: 'Cash technician', x: 24, z: -12.5, color: 0xe08a1e, f: 1 },
+    { id: 'tomas', name: 'Tomás', role: 'Chip runner', x: 9, z: -13.5, color: 0xe08a1e, f: 1 },
+    { id: 'daniel', name: 'Daniel', role: 'Cage cashier', x: 7.4, z: -17, color: 0xe08a1e, f: 1 },
+    { id: 'amelia', name: 'Amelia', role: 'Player host', x: 5, z: 6, color: 0xe08a1e, f: 1 }];
 
   const alerts = [
     { id: 'a1', at: 'S-058', area: 'slots', level: 'high', title: 'Hand-paid jackpot at S-058', sub: '$4,820, above what the machine can pay itself', staff: 'megan', act: 'Send Megan',
       steps: ['Jackpot', 'Attendant sent', 'At machine', 'Verified and paid', 'Back in play'] },
+    { id: 'a5', at: 'S-270', area: 'slots', level: 'high', title: 'Hand-paid jackpot at S-270', sub: '$2,640, above what the machine can pay itself', staff: 'megan', act: 'Send Megan', lift: 1,
+      why: 'Ryan, the attendant on floor 2, is on a break. Megan is the closest one free, by elevator from floor 1.',
+      steps: ['Jackpot', 'Attendant sent', 'In the elevator', 'At machine', 'Verified and paid', 'Back in play'] },
     { id: 'a2', at: 'K-03', area: 'cash', level: 'mid', title: 'Kiosk K-03 is low on cash', sub: '9% left. At this rate it runs out in 25 min', staff: 'marcus', act: 'Send Marcus',
       steps: ['Low cash', 'Technician sent', 'At kiosk', 'Refilled', 'Back to normal'] },
     { id: 'a3', at: 'BJ-06', area: 'tables', level: 'mid', title: 'BJ-06 needs a chip fill', sub: 'Tray at 22%. Requested by Diego', staff: 'tomas', act: 'Approve fill',
@@ -88,6 +105,10 @@ const D = (() => {
       doing: ['The machine has locked itself. The guest is waiting.', 'Megan is walking over. Daniel is bringing $4,820 from the cage.', 'Megan checks the guest’s ID and the win. Daniel is on his way with the cash.', 'The guest signs the tax form. Megan counts out $4,820 and Daniel witnesses it.'],
       log: ['$4,820 win. Machine locks', 'Megan and Daniel sent', 'Megan arrives, checks ID and win', '$4,820 paid, Daniel witnesses', 'Machine unlocked, guest plays on'],
       end: { title: 'Jackpot paid', wait: ['Guest waited', 0, 3], facts: [['Paid in cash', '$4,820'], ['Paid by', 'Megan'], ['Witness', 'Daniel'], ['Tax form W-2G', 'Signed']] } },
+    a5: { short: 'Jackpot at S-270', helper: 'daniel', hitAt: -30,
+      doing: ['The machine has locked itself. The guest is waiting.', 'Megan is walking to the elevator. Daniel is bringing $2,640 from the cage.', 'Megan is on the way up to floor 2.', 'Megan checks the guest’s ID and the win.', 'The guest signs the tax form. Megan counts out $2,640 and Daniel witnesses it.'],
+      log: ['$2,640 win. Machine locks', 'Megan and Daniel sent from floor 1', 'Megan takes the elevator', 'Megan arrives, checks ID and win', '$2,640 paid, Daniel witnesses', 'Machine unlocked, guest plays on'],
+      end: { title: 'Jackpot paid', wait: ['Guest waited', 0, 4], facts: [['Paid in cash', '$2,640'], ['Paid by', 'Megan, from floor 1'], ['Witness', 'Daniel'], ['Tax form W-2G', 'Signed']] } },
     a2: { short: 'K-03 low on cash', hitAt: -240,
       doing: ['Guests can still use it, but it will run out soon.', 'Marcus is walking over with the cash.', 'Marcus opens the kiosk and checks what is left.', 'Marcus loads the cash and the kiosk counts it.'],
       log: ['Kiosk drops to 9%', 'Marcus sent', 'Marcus opens the kiosk', '$26,100 loaded and counted', 'Kiosk back in service'],
@@ -104,5 +125,5 @@ const D = (() => {
 
   const ticket = { id: 'TK-88213', amount: 1284.6, from: 'S-031', steps: [
     { t: 'Printed', s: 'S-031, 21:12' }, { t: 'Carried', s: '6 min' }, { t: 'Kiosk K-02', s: 'Over $1,000 limit' }, { t: 'Cage', s: 'Paid 21:24' }, { t: 'Matched', s: 'Books balance' }] };
-  return { rnd, pick, between, slots, tables, kiosks, cage, byId, player, staff, alerts, ticket, start: 21 * 3600 + 38 * 60 };
+  return { floors, away, rnd, pick, between, slots, tables, kiosks, cage, byId, player, staff, alerts, ticket, start: 21 * 3600 + 38 * 60 };
 })();

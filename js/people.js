@@ -31,13 +31,17 @@ const CROWD = (() => {
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData = { an, g: c.g, list: [] }; scene.add(m); return m; }); };
 
   const o = new THREE.Object3D(), id = Object.fromEntries(chars.map((c, i) => [c.id, i]));
-  const place = p => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.r, 0); o.scale.setScalar(p.s); o.updateMatrix(); const m = meshes[p.c]; m.setMatrixAt(p.i, o.matrix); m.instanceMatrix.needsUpdate = true; };
+  const place = p => { o.position.set(p.x, p.y + (p.b || 0), p.z); o.rotation.set(0, p.r, 0); o.scale.setScalar(p.s); o.updateMatrix(); const m = meshes[p.c]; m.setMatrixAt(p.i, o.matrix); m.instanceMatrix.needsUpdate = true; };
   /* p: { c model, x, y, z, r facing, s size, clip, t clock, go 0 standing to 1 walking } */
   const add = p => { const m = meshes[p.c], L = m.userData.list; if (L.length >= CAP) return null; Object.assign(p, { y: 0, s: 1, r: 0, go: 0, w: 0, clip: 'idle', ...p }); p.t = p.t || 0; p.i = L.length; L.push(p); m.count = L.length; place(p); return p; };
   const clear = keep => meshes.forEach(m => { m.userData.list = m.userData.list.filter(keep); m.userData.list.forEach((p, i) => { p.i = i; place(p); }); m.count = m.userData.list.length; });
+  /* draw only the people `hide` lets through: hidden ones go to the end of each list and are not counted */
+  const sort = hide => meshes.forEach(m => { const L = m.userData.list; L.forEach(p => p.hide = hide(p)); L.sort((a, b) => a.hide - b.hide); L.forEach((p, i) => { p.i = i; place(p); }); m.count = L.filter(p => !p.hide).length; }), arrange = hide => { sort(hide); step(0); };
+  const each = fn => meshes.forEach(m => m.userData.list.forEach(fn));
+  const shadows = on => meshes.forEach(m => m.castShadow = on);
   const row = (g, c, u, loop) => { const n = clips[g][c].n, f = ((u % 1) + 1) % 1 * n, a = Math.floor(f) % n; return [START[g][c] + a, START[g][c] + (a + 1) % n, f - Math.floor(f)]; };
-  const step = dt => meshes.forEach(m => { const { an, g, list } = m.userData, A = an.array; list.forEach((p, i) => { p.t += dt; let r = row(g, p.clip, p.t / clips[g][p.clip].d); if (p.go > .98) r = row(g, 'walk', p.w); else if (p.go > .02) { const k = row(g, 'walk', p.w); r = [r[0], k[0], p.go]; } A[i * 3] = r[0]; A[i * 3 + 1] = r[1]; A[i * 3 + 2] = r[2]; }); an.needsUpdate = true; });
+  const step = dt => meshes.forEach(m => { const { an, g, list } = m.userData, A = an.array; list.forEach((p, i) => { p.t += dt; if (i >= m.count) return; let r = row(g, p.clip, p.t / clips[g][p.clip].d); if (p.go > .98) r = row(g, 'walk', p.w); else if (p.go > .02) { const k = row(g, 'walk', p.w); r = [r[0], k[0], p.go]; } A[i * 3] = r[0]; A[i * 3 + 1] = r[1]; A[i * 3 + 2] = r[2]; }); an.needsUpdate = true; });
   /* move the walk forward by the distance covered, so feet do not slide */
   const walked = (p, metres) => { p.w += metres / (clips[meshes[p.c].userData.g].walk.m * p.s); };
-  return { init, add, clear, place, step, walked, id, loaded };
+  return { each, arrange, shadows, init, add, clear, place, step, walked, id, loaded };
 })();
